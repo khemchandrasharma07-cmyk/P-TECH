@@ -185,8 +185,8 @@
     <section id="registration">
       <div class="wrap center">
         <div class="eyebrow">Start learning today</div><h2>Student Registration</h2>
-        <p class="intro">Fill in your details and send your admission enquiry to our team on WhatsApp.</p>
-        <form class="form-card" onsubmit="sendWhatsAppForm(event)">
+        <p class="intro">Fill in your details to submit your registration to Parinda Computer Coaching.</p>
+        <form class="form-card" id="registrationForm">
           <div class="form-grid">
             <label>Student Name<input name="studentName" type="text" placeholder="Enter your full name" required></label>
             <label>Mobile Number<input name="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number" required></label>
@@ -195,8 +195,8 @@
             </select></label>
             <label>Preferred Batch<select name="batch"><option value="">Select preferred batch</option><option>Morning</option><option>Afternoon</option><option>Evening</option><option>Need guidance</option></select></label>
           </div>
-          <p style="margin:18px 0 12px"><button class="btn" type="submit">Send Registration Enquiry on WhatsApp</button></p>
-          <p class="form-note">This form sends your details to the coaching centre through WhatsApp. It does not store data on this website.</p>
+          <p style="margin:18px 0 12px"><button class="btn" id="registrationSubmit" type="submit">Submit Registration</button></p>
+          <p class="form-note" id="formMessage" role="status">Your name, mobile number and selected course will be securely submitted to our registration database.</p>
         </form>
       </div>
     </section>
@@ -252,20 +252,67 @@
   </main>
   <footer>© <span id="year"></span> Parinda Computer Coaching. All rights reserved.<div class="social-links"><a href="#">Instagram</a><a href="#">YouTube</a></div></footer>
 
+  <!-- Supabase JavaScript client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    // STEP 1: Replace these two values with your Supabase Project URL
+    // and Publishable (anon) Key. Never put a service_role/secret key here.
+    const SUPABASE_URL = "https://oqanowdwrhtwpvvoiudn.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2TOaNHE1fIoOb5AygzrZNQ_f-KB-CXy";
 
-    function sendWhatsAppForm(event) {
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    // Save the registration form data in Supabase.
+    document.getElementById("registrationForm").addEventListener("submit", async function(event) {
       event.preventDefault();
-      const data = new FormData(event.target);
-      const message = [
-        'Student Registration Enquiry',
-        'Name: ' + data.get('studentName'),
-        'Mobile: ' + data.get('mobile'),
-        'Course: ' + data.get('course'),
-        'Preferred Batch: ' + (data.get('batch') || 'Not specified')
-      ].join('\\n');
-      window.open('https://wa.me/919027668550?text=' + encodeURIComponent(message), '_blank', 'noopener');
-    }
+
+      const form = event.currentTarget;
+      const submitButton = document.getElementById("registrationSubmit");
+      const messageBox = document.getElementById("formMessage");
+      const formData = new FormData(form);
+
+      const studentName = String(formData.get("studentName") || "").trim();
+      const mobile = String(formData.get("mobile") || "").trim();
+      const course = String(formData.get("course") || "").trim();
+
+      if (!studentName || !mobile || !course) {
+        messageBox.textContent = "कृपया नाम, मोबाइल नंबर और कोर्स भरें।";
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = "Submitting...";
+      messageBox.textContent = "आपकी registration सेव की जा रही है...";
+
+      try {
+        const { data, error } = await supabaseClient
+          .from("student_registrations")
+          .insert([
+            {
+              student_name: studentName,
+              mobile: mobile,
+              course: course
+            }
+          ])
+          .select();
+
+        if (error) {
+          throw error;
+        }
+
+        messageBox.textContent = "Registration सफलतापूर्वक सेव हो गई है। धन्यवाद!";
+        form.reset();
+      } catch (error) {
+        console.error("Supabase registration error:", error);
+        messageBox.textContent = "Registration सेव नहीं हो पाई। कृपया दोबारा कोशिश करें।";
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit Registration";
+      }
+    });
 
     let currentSlide = 0;
     const slides = document.querySelectorAll('.slide');
